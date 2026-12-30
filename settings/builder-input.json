@@ -1,0 +1,26 @@
+{
+  "_what": "Builder input for Build > define build: what simple-rag needs from the Gateway. You type these values into the Console form; the Console renders the settings-change artifact (see settings-change.example.json) from them.",
+  "use_case_ref": "use-case:simple-rag",
+  "target": {
+    "name": "simple-rag-agent",
+    "type": "agentcore-runtime-http",
+    "runtime_arn_from": "stack aigp-demo-simple-rag-agent output RuntimeArn",
+    "path": "POST /invocations",
+    "schema": "settings/agent-openapi.yaml",
+    "outbound_auth": "OAuth client credentials of the Gateway runtime client (shared identity output GatewayRuntimeCredentialProviderArn, scope GatewayRuntimeScope)"
+  },
+  "tools": [],
+  "models": ["us.anthropic.claude-haiku-5-5"],
+  "model_route": {"new": {"model_id": "us.anthropic.claude-haiku-5-5", "max_tokens": 4096}},
+  "_model_route": "The hub route the agent calls (target aigp-route-r-aaf2504534, the name aigp derives from this model and cap; aigp fills the stack parameters ModelRouteTarget and ModelRouteModelArn). Once the route is live in the hub list, pick it as {\"route_ref\": \"route:r-aaf2504534\"}. The use case's cap is min(max_tokens, the route's 4096).",
+  "max_tokens": 1024,
+  "requests_per_minute": 60,
+  "tokens_per_minute": null,
+  "caller_client": {
+    "name": "simple-rag-demo-caller",
+    "grant": "client_credentials",
+    "scopes": ["the Gateway invoke scope (shared identity output AgentGatewayScope)"],
+    "note": "Created by the Cognito command that Build > New use case prints; its client ID replaces ${OwnerClientId}."
+  },
+  "memory": null
+}

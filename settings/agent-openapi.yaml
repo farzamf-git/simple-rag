@@ -1,0 +1,57 @@
+openapi: 3.0.3
+info:
+  title: simple-rag agent
+  version: "1"
+paths:
+  /invocations:
+    post:
+      operationId: ask
+      summary: Answer one question from the simple-rag knowledge base, with citations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [prompt]
+              properties:
+                prompt:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                max_tokens:
+                  type: integer
+                  minimum: 1
+                  maximum: 8192
+      responses:
+        "200":
+          description: The answer record.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  outcome:
+                    type: string
+                    enum: [answered, no_sources, not_in_sources, uncited, blocked, guard_error,
+                           default_deny, refused]
+                  policy:
+                    type: string
+                    nullable: true
+                  answer:
+                    type: string
+                    nullable: true
+                  citations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        number: {type: integer}
+                        uri: {type: string, nullable: true}
+                        excerpt: {type: string}
+                  dropped_citations:
+                    type: array
+                    items: {type: integer}
+                  prompt_version: {type: string}
+                  model_id: {type: string}

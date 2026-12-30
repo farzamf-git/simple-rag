@@ -1,0 +1,106 @@
+# simple-rag guard rules. tests/test_infra.py runs them with the platform's common.guard
+# (aigp-platform apps/console/infra/guard/common.guard, written to infra/guard/platform/ by aigp's
+# use_case_kit platform-guard; gitignored, never a committed copy).
+# Sources: aigp-platform's use-case rules (inherits_shared_identity_and_gateway,
+# runtime_requires_a_pool_jwt), its denied IAM actions and encryption-required resource types,
+# and tag-policy.json (required tags plus the kit's aigp:use-case-ref and aigp:stage).
+
+let roles = Resources.*[ Type == 'AWS::IAM::Role' ]
+let runtimes = Resources.*[ Type == 'AWS::BedrockAgentCore::Runtime' ]
+let buckets = Resources.*[ Type == 'AWS::S3::Bucket' ]
+let log_groups = Resources.*[ Type == 'AWS::Logs::LogGroup' ]
+let memories = Resources.*[ Type == 'AWS::BedrockAgentCore::Memory' ]
+let list_tagged = Resources.*[ Type in ['AWS::IAM::Role', 'AWS::S3::Bucket', 'AWS::KMS::Key', 'AWS::Logs::LogGroup'] ]
+let map_tagged = Resources.*[ Type in ['AWS::Bedrock::KnowledgeBase', 'AWS::BedrockAgentCore::Runtime'] ]
+
+# Shared identity and the shared Gateway are inherited, never created by a use case.
+rule inherits_shared_identity_and_gateway {
+    Resources.*[ Type == 'AWS::Cognito::UserPool' ] empty
+    Resources.*[ Type == 'AWS::Cognito::UserPoolClient' ] empty
+    Resources.*[ Type == 'AWS::BedrockAgentCore::Gateway' ] empty
+}
+
+# Inbound calls need a pool JWT from the allowed client, and only through the Gateway. The JWT branch
+# is the one under condition UseJwt, and AuthMode defaults to JWT; the IAM branch is the standalone
+# test option (tests/test_infra.py checks demo.json keeps JWT).
+let jwt_authorizers = %runtimes.Properties.AuthorizerConfiguration.'Fn::If'[1].CustomJWTAuthorizer
+
+rule runtime_requires_a_pool_jwt when %runtimes !empty {
+    %runtimes.Properties.AuthorizerConfiguration.'Fn::If'[0] == 'UseJwt'
+    Conditions.UseJwt.'Fn::Equals'[1] == 'JWT'
+    Parameters.AuthMode.Default == 'JWT'
+    %jwt_authorizers.DiscoveryUrl exists
+    %jwt_authorizers.AllowedClients exists
+    %jwt_authorizers.AllowedAudience !exists
+    %jwt_authorizers.AllowedWorkloadConfiguration.HostingEnvironments exists
+}
+
+# Hub encryption_required_resource_types: every bucket, log group and memory is KMS-encrypted.
+rule buckets_use_kms when %buckets !empty {
+    %buckets.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.SSEAlgorithm == 'aws:kms'
+    %buckets.Properties.BucketEncryption.ServerSideEncryptionConfiguration[*].ServerSideEncryptionByDefault.KMSMasterKeyID exists
+    %buckets.Properties.PublicAccessBlockConfiguration.RestrictPublicBuckets == true
+}
+
+rule log_groups_use_kms when %log_groups !empty {
+    %log_groups.Properties.KmsKeyId exists
+}
+
+rule memories_use_kms when %memories !empty {
+    %memories.Properties.EncryptionKeyArn exists
+}
+
+# Hub denied_iam_actions: no role may allow them, and no Allow uses a wildcard action.
+let allow_actions = %roles.Properties.Policies[*].PolicyDocument.Statement[ Effect == 'Allow' ].Action
+
+rule roles_allow_no_hub_denied_action when %roles !empty {
+    %allow_actions not in ['iam:CreateUser', 'iam:CreateAccessKey', 'iam:DeleteRolePermissionsBoundary',
+        'iam:PutRolePermissionsBoundary', 'kms:ScheduleKeyDeletion', 'cognito-idp:UpdateUserPool',
+        'cognito-idp:DeleteUserPool', 'bedrock-agentcore:UpdateGateway', 'bedrock-agentcore:DeleteGateway']
+    %allow_actions != /\*/
+}
+
+# Confused-deputy protection on every service trust policy.
+rule roles_trust_with_source_account when %roles !empty {
+    %roles.Properties.AssumeRolePolicyDocument.Statement[*].Condition.StringEquals.'aws:SourceAccount' exists
+    %roles.Properties.AssumeRolePolicyDocument.Statement[*].Condition.ArnLike.'aws:SourceArn' exists
+}
+
+# Tag policy: every taggable resource carries the required and the use-case tags itself.
+rule list_tagged_resources_carry_the_tags when %list_tagged !empty {
+    %list_tagged {
+        some Properties.Tags[*].Key == 'aigp:project'
+        some Properties.Tags[*].Key == 'aigp:owner'
+        some Properties.Tags[*].Key == 'aigp:managed-by'
+        some Properties.Tags[*].Key == 'aigp:environment'
+        some Properties.Tags[*].Key == 'aigp:capability'
+        some Properties.Tags[*].Key == 'aigp:stage'
+        some Properties.Tags[*].Key == 'aigp:use-case-ref'
+    }
+}
+
+rule map_tagged_resources_carry_the_tags when %map_tagged !empty {
+    %map_tagged {
+        Properties.Tags.'aigp:project' exists
+        Properties.Tags.'aigp:owner' exists
+        Properties.Tags.'aigp:managed-by' exists
+        Properties.Tags.'aigp:environment' exists
+        Properties.Tags.'aigp:capability' exists
+        Properties.Tags.'aigp:stage' exists
+        Properties.Tags.'aigp:use-case-ref' exists
+    }
+}
+
+# End-to-end observability (aigp use-case-dedicated-services.guard runtime_delivers_logs_and_traces): the
+# Runtime's logs go to a log group and its traces to X-Ray, and every delivery part carries the use-case tag.
+let delivery_parts = Resources.*[ Type in ['AWS::Logs::LogGroup', 'AWS::Logs::DeliverySource',
+                                           'AWS::Logs::DeliveryDestination', 'AWS::Logs::Delivery'] ]
+rule runtime_delivers_logs_and_traces when %runtimes !empty {
+    Resources.*[ Type == 'AWS::Logs::DeliverySource' Properties.LogType == 'APPLICATION_LOGS' ] !empty
+    Resources.*[ Type == 'AWS::Logs::DeliverySource' Properties.LogType == 'TRACES' ] !empty
+    Resources.*[ Type == 'AWS::Logs::DeliveryDestination' Properties.DeliveryDestinationType == 'XRAY' ] !empty
+    Resources.*[ Type == 'AWS::Logs::DeliveryDestination' Properties.DestinationResourceArn exists ] !empty
+    %delivery_parts[*] {
+        some Properties.Tags[*].Key == 'aigp:use-case-ref'
+    }
+}

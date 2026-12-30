@@ -1,0 +1,31 @@
+{
+  "gatewayIdentifier": "${GatewayId}",
+  "name": "simple-rag-agent",
+  "description": "simple-rag agent on AgentCore Runtime (HTTP Runtime target, POST /simple-rag-agent/invocations).",
+  "targetConfiguration": {
+    "http": {
+      "agentcoreRuntime": {
+        "arn": "${RuntimeArn}",
+        "qualifier": "DEFAULT",
+        "schema": {
+          "source": {
+            "inlinePayload": "openapi: 3.0.3\ninfo:\n  title: simple-rag agent\n  version: \"1\"\npaths:\n  /invocations:\n    post:\n      operationId: ask\n      summary: Answer one question from the simple-rag knowledge base, with citations.\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              type: object\n              additionalProperties: false\n              required: [prompt]\n              properties:\n                prompt:\n                  type: string\n                  minLength: 1\n                  maxLength: 1000\n                max_tokens:\n                  type: integer\n                  minimum: 1\n                  maximum: 8192\n      responses:\n        \"200\":\n          description: The answer record.\n          content:\n            application/json:\n              schema:\n                type: object\n                properties:\n                  outcome:\n                    type: string\n                    enum: [answered, no_sources, not_in_sources, uncited, blocked, guard_error,\n                           default_deny, refused]\n                  policy:\n                    type: string\n                    nullable: true\n                  answer:\n                    type: string\n                    nullable: true\n                  citations:\n                    type: array\n                    items:\n                      type: object\n                      properties:\n                        number: {type: integer}\n                        uri: {type: string, nullable: true}\n                        excerpt: {type: string}\n                  dropped_citations:\n                    type: array\n                    items: {type: integer}\n                  prompt_version: {type: string}\n                  model_id: {type: string}\n"
+          }
+        }
+      }
+    }
+  },
+  "credentialProviderConfigurations": [
+    {
+      "credentialProviderType": "OAUTH",
+      "credentialProvider": {
+        "oauthCredentialProvider": {
+          "providerArn": "${GatewayRuntimeCredentialProviderArn}",
+          "scopes": [
+            "${RuntimeAllowedScope}"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Every model argument for simple-rag. The model is the hub's primary model (hub v75 models.primary);
+# infra/parameters/demo.json ModelId must name the same ID (tests/test_infra.py checks it).
+model_id = "us.anthropic.claude-haiku-5-5"
+# Always explicit: an unset value reserves the model's maximum against the quota. Hub cap: 2048.
+max_tokens = 1024
+# No temperature: Bedrock rejects it for this model ("`temperature` is deprecated for this model").
+# botocore client: adaptive retries cover throttling and transient faults only.
+max_attempts = 3
+connect_timeout_seconds = 5
+read_timeout_seconds = 60

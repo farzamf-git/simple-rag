@@ -1,0 +1,33 @@
+[project]
+name = "simple-rag"
+version = "0.1.0"
+description = "One Strands agent on AgentCore Runtime that answers from one Bedrock managed knowledge base, with citations."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "aws-opentelemetry-distro>=0.12",
+    "bedrock-agentcore>=1.30",
+    "boto3>=1.45",
+    "pydantic>=2.14",
+    "strands-agents>=1.70",
+]
+
+[dependency-groups]
+dev = ["cfn-lint>=1.40", "pytest>=8", "pyyaml>=6", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/simple_rag"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

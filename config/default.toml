@@ -1,0 +1,15 @@
+# simple-rag app settings. Model arguments live in config/model_profiles/<name>.toml, never here.
+# Environment overrides are declared once, in simple_rag.settings.ENV_OVERRIDES.
+
+model_profile = "haiku-5-5"
+prompt = "answer"
+prompt_version = "v1"
+
+[retrieval]
+# Set on the Runtime by the CloudFormation stack (SIMPLE_RAG_KNOWLEDGE_BASE_ID). Empty here on purpose:
+# the agent refuses to start without it.
+knowledge_base_id = ""
+# Chunks fetched per question (Bedrock Retrieve numberOfResults).
+number_of_results = 5
+# Characters kept from each chunk in the prompt.
+chunk_chars = 2000

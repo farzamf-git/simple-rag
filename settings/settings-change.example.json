@@ -1,0 +1,35 @@
+{
+  "schema_version": "aigp.console.settings-change.v1",
+  "use_case_ref": "use-case:simple-rag",
+  "digest": "sha256:d629014410c328b8c0b86a89bc47ba21f48d70aefb95561148fcd331790761f3",
+  "gateway_target": {
+    "name": "simple-rag-agent",
+    "target_ref": "simple-rag:settings/gateway-target.json"
+  },
+  "rate_limits": [
+    {
+      "name": "aigp-use-case-simple-rag-requests",
+      "dimension_keys": [
+        "$.context.jwt.client_id"
+      ],
+      "entries": [
+        {
+          "values": [
+            "${OwnerClientId}"
+          ],
+          "metric": "requests",
+          "limit": 60,
+          "period_seconds": 60
+        }
+      ]
+    }
+  ],
+  "cedar_policies": [
+    {
+      "name": "aigp-use-case-simple-rag-invoke",
+      "definition": "permit(\n  principal is AgentCore::OAuthUser,\n  action == AgentCore::Action::\"simple-rag-agent___POST:/invocations\",\n  resource == AgentCore::Gateway::\"${GatewayArn}\"\n) when {\n  principal.hasTag(\"client_id\") && principal.getTag(\"client_id\") == \"${OwnerClientId}\"\n};",
+      "enforcement_mode": "ACTIVE"
+    }
+  ],
+  "guardrail_rules": []
+}
